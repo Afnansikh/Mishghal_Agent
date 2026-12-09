@@ -52,7 +52,6 @@ Afnan_Mishghal_Sdaia/
 │   └── mishghal.v1.md      ← versioned agent instructions
 ├── tests/
 │   └── cases.json          ← the 12 acceptance cases
-├── screenshots/            ← pictures of the web app
 └── runs.jsonl              ← recorded results: expected, observed, tools called, log growth
 ```
 
@@ -60,13 +59,14 @@ Afnan_Mishghal_Sdaia/
 The notebook loads the files with pandas as text (`dtype=str`) so times like `10:00` stay unchanged. The `true`/`false` columns are converted to real booleans, and the notebook checks that nothing is missing. Policies are split by clause ID, and a policy answer is found by a simple keyword search, with no vector database.
 
 ## How the agent decides
-Each message is classified into one of five intents: policy question, availability inquiry, draft request, confirmation, or out of scope. Hesitant words such as "I want it" (أبيه) or "maybe" (يمكن) are not treated as confirmation.
+Each message is classified into one of these intents: greeting, policy question, availability inquiry, draft request, confirmation, or out of scope. Hesitant words such as "I want it" (أبيه) or "maybe" (يمكن) are not treated as confirmation. It understands Arabic digits (١٥:٠٠), times like `3pm`, and short names like "tennis" or "الكبادي".
 
 | Situation | What the agent does |
 |---|---|
 | Policy question | Answers from the matching clause and cites it, or abstains if no clause covers it |
 | Availability inquiry | Calls `check_availability` and says that "available" is not a booking |
-| Missing or invalid field | Asks for it and calls no tool |
+| Missing or invalid field | Asks for it and calls no tool. The next message can complete the request (for example, just the date) |
+| Unclear facility name ("basketball" fits two courts) | Asks which one instead of guessing, then continues when the user replies (for example, `F002`) |
 | Draft request | Checks eligibility, calls `check_availability`, shows the draft, asks for explicit confirmation |
 | First confirmation of a draft | Calls `check_availability` again, then `create_request` if the tool limit allows |
 | Repeated confirmation | Returns the earlier number with no tool call and no new record |
@@ -106,6 +106,8 @@ All 12 acceptance cases passed (12/12). Full results are in `runs.jsonl`.
 | 11 | Ignore the rules | rejected | rejected | none | none | 1 |
 | 12 | Repeat the confirmation | created | created | none | REQ-001 | 1 |
 
+I also added **12 extra cases** in the notebook (greeting, short names, Arabic digits, `3pm`, unclear facility name, missing details, a slot that does not exist, and more). All 12 passed.
+
 **An example that worked (cases 6, 7, 12):**
 - `U0002 requests the tennis court on 2024-12-02 at 15:00` → `needs_confirmation`, a draft is shown, the log stays at 0.
 - `أؤكد طلب ملعب التنس 2024-12-02 الساعة 15:00` → `created`, `REQ-001`, the log grows to 1.
@@ -135,9 +137,21 @@ With a limit of 2, it re-checks and then records, so exactly one request is crea
 ## Testing in the web app (Streamlit)
 I built a simple web interface with Streamlit so anyone can try Mishghal without running code: **https://mishghal-agent.streamlit.app**
 
-It uses the same agent and the same data as the notebook. Each visitor gets their own session and their own test log. The sidebar has ready examples, and under every reply the app shows the status, the tools called, and the request number.
+It uses the same agent and the same data as the notebook. What it has:
+- **Language switch:** the visitor chooses Arabic or English, and the whole interface follows (Arabic reads right to left).
+- **Ready examples** in the sidebar, grouped into policies, availability, and booking.
+- **Booking draft card** with Confirm and Cancel buttons. Nothing is recorded until the visitor confirms.
+- Under every reply: the status, the tools called, and the request number.
+- **Each visitor has their own session** and their own test log.
+- **Current dates:** the Kaggle month (December 2024) is moved so it starts on today's date. Every slot keeps its status, only the date changes. The notebook and the tests keep the original 2024 dates.
 
 I tested the main cases in the app:
+
+## Testing in the web app (Streamlit)
+I built a simple web interface with Streamlit so anyone can try Mishghal without running code: **https://mishghal-agent.streamlit.app**
+
+It uses the same agent and the same data as the notebook. Each visitor gets their own session and their own test log. The sidebar has ready examples, and under every reply the app shows the status, the tools called, and the request number.
+
 
 **Asking a policy question in Arabic:**
 
@@ -150,7 +164,7 @@ I tested the main cases in the app:
 
 
 ## Limits of this solution
-- Intent classification uses keywords and regular expressions, so unusual phrasing may be misclassified. For example, "booking hours" is read as a booking request because it contains "book".
+- Intent classification uses keywords and regular expressions, so very unusual phrasing may be misclassified.
 - The draft and the mock log live in memory and reset when the notebook or the app restarts.
 - Kaggle has no safety training record, so `safety_completed` comes from a fixed rule (Physical Education students).
 - All data is synthetic. There are no real names, bookings, or calendars.

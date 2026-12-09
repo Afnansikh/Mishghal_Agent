@@ -141,13 +141,12 @@ I tested the main cases in the app:
 
 **Asking a policy question in Arabic:**
 
-<img width="941" height="461" alt="image" src="https://github.com/user-attachments/assets/a61ea3ae-58ae-4dd4-9b1a-c16e10ce0ef2" />
+<img width="933" height="458" alt="image" src="https://github.com/user-attachments/assets/bb41e042-ea28-42db-9c9c-ac0a2b8f5688" />
 
 
 **Asking a policy question in English:**
 
-<img width="945" height="450" alt="image" src="https://github.com/user-attachments/assets/3c75dd00-a48e-479b-b82d-83895a1d37da" />
-
+<img width="944" height="450" alt="image" src="https://github.com/user-attachments/assets/3e24a724-9a1f-476c-ae67-350ca2792b9c" />
 
 
 ## Limits of this solution

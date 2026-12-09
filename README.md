@@ -140,10 +140,14 @@ It uses the same agent and the same data as the notebook. Each visitor gets thei
 I tested the main cases in the app:
 
 **Asking a policy question in Arabic:**
-<img width="943" height="451" alt="image" src="https://github.com/user-attachments/assets/c6f7f789-fb48-492f-acc4-afc4b69c99fc" />
+
+<img width="941" height="461" alt="image" src="https://github.com/user-attachments/assets/a61ea3ae-58ae-4dd4-9b1a-c16e10ce0ef2" />
+
 
 **Asking a policy question in English:**
-<img width="938" height="452" alt="image" src="https://github.com/user-attachments/assets/beb90f62-83fb-4210-a763-778d4908948f" />
+
+<img width="945" height="450" alt="image" src="https://github.com/user-attachments/assets/3c75dd00-a48e-479b-b82d-83895a1d37da" />
+
 
 
 ## Limits of this solution

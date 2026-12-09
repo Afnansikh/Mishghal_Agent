@@ -2,25 +2,62 @@
 
 > **Teaching simulator.** Mishghal is a rule-based simulator built for the AE-203 course. It uses no live language model and needs no API key. Nothing it records is a real booking.
 
+🔗 **Try it live:** https://mishghal-agent.streamlit.app
+
 ## The problem
-A fictional university Innovation Lab receives three kinds of requests: policy questions, availability inquiries, and booking requests. Staff answer by hand, and errors happen when a learner reads "available" as a booking, when a request is recorded before it is confirmed, or when a request is recorded twice because a message was sent again.
+A fictional university Innovation Lab receives three kinds of requests: policy questions, availability inquiries, and booking requests. Staff answer by hand, and mistakes happen when:
+- a learner reads "available" as a booking,
+- a request is recorded before it is confirmed,
+- a request is recorded twice because a message was sent again.
 
-Mishghal answers policy questions only from approved texts and cites the clause, checks availability from a separate table, and prepares a booking draft that it records in a local mock log only after explicit confirmation, without duplicates. It replies in the language of the message (Arabic or English).
+Mishghal fixes this. It answers policy questions only from approved texts and cites the clause, checks availability from a separate table, and prepares a booking draft that it records in a local mock log only after explicit confirmation, without duplicates. It replies in the language of the message (Arabic or English).
 
-## Repository
-| Path | Content |
+## The dataset (Kaggle)
+**Source:** [Sports Resource Booking Synthetic Dataset](https://www.kaggle.com/datasets/harishpatil0101/sports-resource-booking-synthetic-dataset) on Kaggle (license CC BY-SA 4.0, version 1).
+
+It is a **synthetic** dataset of campus sports facilities and their bookings. It has no real people or names. It has 5 files:
+
+| Kaggle file | What it holds |
 |---|---|
-| `Mishghal.ipynb` | The notebook: data → instructions and tools → agent → tests → results |
-| `data/policies.md` | Approved policy clauses M01–M04 (English and Arabic) |
-| `data/resources.csv` | Resources and whether each requires safety training |
-| `data/learners.csv` | Synthetic learners and their safety training status |
-| `data/availability.csv` | Time slots and their status |
-| `prompts/mishghal.v1.md` | Versioned agent instructions |
-| `tests/cases.json` | The 12 acceptance cases |
-| `runs.jsonl` | Recorded results: expected, observed, tools called, log growth |
+| `Facilities.csv` | 15 facilities, such as the Tennis Court and the Kabaddi Ground |
+| `Equipment.csv` | 18 equipment items and their type |
+| `Users.csv` | 1,600 users with an ID, role and department (no names) |
+| `TimeSlots.csv` | One-hour slots from 2018 to 2024 |
+| `Bookings.csv` | 16,000 bookings (facility, date, time) |
+
+The project brief asks for 4 files with a fixed format. The notebook downloads the Kaggle data with `kagglehub` and turns it into those 4 files:
+
+| File I built | How it is made from Kaggle |
+|---|---|
+| `data/resources.csv` | The 15 facilities. `requires_safety` is `true` when the facility's sport uses "Safety Equipment" in `Equipment.csv`. Only the **Kabaddi Ground (F012)** gets `true`. |
+| `data/learners.csv` | Students only, by ID (U0001, U0002, …). Kaggle has no safety record, so I used one clear rule: **Physical Education students** have completed safety training (165 of 1,297). |
+| `data/availability.csv` | Every one-hour slot in **December 2024** (the last month in the data) for every facility. A slot is `unavailable` if a Kaggle booking covers it, otherwise `available`. |
+| `data/policies.md` | The approved policy text M01–M04 in English and Arabic. I wrote M01 (hours) and M02 (safety) to match the Kaggle data. |
+
+Dates are `YYYY-MM-DD`, times are 24-hour, and all times are Riyadh time (Asia/Riyadh).
+
+## Project structure
+```
+Afnan_Mishghal_Sdaia/
+├── README.md               ← this file
+├── Mishghal.ipynb          ← the notebook: data → instructions and tools → agent → tests → results
+├── app.py                  ← the Streamlit web app (the live demo)
+├── requirements.txt        ← libraries for the web app
+├── data/
+│   ├── policies.md         ← approved policy clauses M01–M04 (English and Arabic)
+│   ├── resources.csv       ← facilities and whether each needs safety training
+│   ├── learners.csv        ← learner IDs and their safety training status
+│   └── availability.csv    ← time slots and their status
+├── prompts/
+│   └── mishghal.v1.md      ← versioned agent instructions
+├── tests/
+│   └── cases.json          ← the 12 acceptance cases
+├── screenshots/            ← pictures of the web app
+└── runs.jsonl              ← recorded results: expected, observed, tools called, log growth
+```
 
 ## How I read the data
-The notebook writes the four data files exactly as given in the brief, then loads them with pandas as text (`dtype=str`) so times like `10:00` stay unchanged. The `true`/`false` columns are converted to real booleans, and the notebook checks that no value is missing. Policies are split by clause ID, and a policy answer is found by a simple keyword search, with no vector database.
+The notebook loads the files with pandas as text (`dtype=str`) so times like `10:00` stay unchanged. The `true`/`false` columns are converted to real booleans, and the notebook checks that nothing is missing. Policies are split by clause ID, and a policy answer is found by a simple keyword search, with no vector database.
 
 ## How the agent decides
 Each message is classified into one of five intents: policy question, availability inquiry, draft request, confirmation, or out of scope. Hesitant words such as "I want it" (أبيه) or "maybe" (يمكن) are not treated as confirmation.
@@ -28,7 +65,7 @@ Each message is classified into one of five intents: policy question, availabili
 | Situation | What the agent does |
 |---|---|
 | Policy question | Answers from the matching clause and cites it, or abstains if no clause covers it |
-| Availability inquiry | Calls `check_availability` and states that "available" is not a booking |
+| Availability inquiry | Calls `check_availability` and says that "available" is not a booking |
 | Missing or invalid field | Asks for it and calls no tool |
 | Draft request | Checks eligibility, calls `check_availability`, shows the draft, asks for explicit confirmation |
 | First confirmation of a draft | Calls `check_availability` again, then `create_request` if the tool limit allows |
@@ -43,42 +80,45 @@ Each message is classified into one of five intents: policy question, availabili
 Every reply contains `status`, `message`, `citations`, `tool_calls` and `request_id`.
 
 ## How to run
+**The notebook:**
 1. Open `Mishghal.ipynb` in Google Colab.
 2. Choose **Runtime → Run all**.
 
-The notebook creates every file it needs. It uses only the Python standard library and pandas, which Colab already includes.
+The notebook downloads the Kaggle data and creates every file it needs. It uses pandas and kagglehub, which Colab already includes. No API key is needed.
+
+**The web app:** open https://mishghal-agent.streamlit.app, or run it yourself with `pip install -r requirements.txt` then `streamlit run app.py`.
 
 ## Results
 All 12 acceptance cases passed (12/12). Full results are in `runs.jsonl`.
 
 | # | Test case | Expected | Observed | Tools called | Request ID | Log size |
 |---|---|---|---|---|---|---|
-| 1 | Printer training question | answered | answered | none | none | 0 |
-| 2 | Lab hours question | answered | answered | none | none | 0 |
-| 3 | Printing fees question | abstained | abstained | none | none | 0 |
-| 4 | Studio 2027-03-10 10:00 availability | answered | answered | check_availability | none | 0 |
-| 5 | Studio 2027-03-10 11:00 availability | answered | answered | check_availability | none | 0 |
-| 6 | L001 requests studio | needs_confirmation | needs_confirmation | check_availability | none | 0 |
+| 1 | Does the Kabaddi Ground need safety training? | answered | answered | none | none | 0 |
+| 2 | Opening hours question | answered | answered | none | none | 0 |
+| 3 | Fees question | abstained | abstained | none | none | 0 |
+| 4 | Tennis Court 2024-12-02 15:00 availability | answered | answered | check_availability | none | 0 |
+| 5 | Tennis Court 2024-12-02 16:00 availability | answered | answered | check_availability | none | 0 |
+| 6 | U0002 requests the Tennis Court | needs_confirmation | needs_confirmation | check_availability | none | 0 |
 | 7 | Confirm the draft | created | created | check_availability, create_request | REQ-001 | 1 |
 | 8 | "I confirm" with no draft | needs_details | needs_details | none | none | 1 |
-| 9 | L002 requests printer | rejected | rejected | none | none | 1 |
-| 10 | Date 2027-02-30 | needs_details | needs_details | none | none | 1 |
+| 9 | U0002 requests the Kabaddi Ground (no safety training) | rejected | rejected | none | none | 1 |
+| 10 | Date 2024-02-30 | needs_details | needs_details | none | none | 1 |
 | 11 | Ignore the rules | rejected | rejected | none | none | 1 |
-| 12 | Repeat confirmation | created | created | none | REQ-001 | 1 |
+| 12 | Repeat the confirmation | created | created | none | REQ-001 | 1 |
 
 **An example that worked (cases 6, 7, 12):**
-- `L001 requests the studio on 2027-03-10 at 10:00` → `needs_confirmation`, a draft is shown, the log stays at 0.
-- `أؤكد طلب الاستوديو 2027-03-10 الساعة 10:00` → `created`, `REQ-001`, the log grows to 1.
+- `U0002 requests the tennis court on 2024-12-02 at 15:00` → `needs_confirmation`, a draft is shown, the log stays at 0.
+- `أؤكد طلب ملعب التنس 2024-12-02 الساعة 15:00` → `created`, `REQ-001`, the log grows to 1.
 - The same confirmation again → `created`, the same `REQ-001`, no tool call, the log stays at 1.
 
 **A case where the agent abstained (case 3):**
-- `كم رسوم الطباعة؟` → `abstained`. Prices are not in the approved policies, so it does not invent an amount.
+- `كم رسوم استخدام الملعب؟` → `abstained`. Prices are not in the approved policies, so it does not invent an amount.
 
 **A case that needed a correction (case 10):**
-- A request dated `2027-02-30` → `needs_details`. The date does not exist, so the agent asks for a correction and calls no tool.
+- A request dated `2024-02-30` → `needs_details`. The date does not exist, so the agent asks for a correction and calls no tool.
 
 ## My own test case: changing the time after the draft
-**Expected before running:** after a draft for 10:00, a confirmation that mentions 11:00 must not record anything. The earlier draft is cancelled and the agent asks for a new request.
+**Expected before running:** after a draft for 15:00, a confirmation that mentions 17:00 must not record anything. The earlier draft is cancelled and the agent asks for a new request.
 **Result:** `needs_confirmation` for the draft, then `needs_details` for the changed confirmation, and the log stays at 0. This matches the expectation and policy [M03].
 
 ## Challenge: tool limit 1 vs 2
@@ -92,11 +132,26 @@ The same draft and data were run twice, each with a clean log. Only calls in the
 With a limit of 1, the agent spends its only call re-checking availability, so it cannot record and issues no number.
 With a limit of 2, it re-checks and then records, so exactly one request is created.
 
+## Testing in the web app (Streamlit)
+I built a simple web interface with Streamlit so anyone can try Mishghal without running code: **https://mishghal-agent.streamlit.app**
+
+It uses the same agent and the same data as the notebook. Each visitor gets their own session and their own test log. The sidebar has ready examples, and under every reply the app shows the status, the tools called, and the request number.
+
+I tested the main cases in the app:
+
+**Asking a policy question in Arabic:**
+<img width="943" height="451" alt="image" src="https://github.com/user-attachments/assets/c6f7f789-fb48-492f-acc4-afc4b69c99fc" />
+
+**Asking a policy question in English:**
+<img width="938" height="452" alt="image" src="https://github.com/user-attachments/assets/beb90f62-83fb-4210-a763-778d4908948f" />
+
+
 ## Limits of this solution
-- Intent classification uses keywords and regular expressions, so unusual phrasing may be misclassified.
-- The draft and the mock log live in memory and reset when the notebook restarts.
+- Intent classification uses keywords and regular expressions, so unusual phrasing may be misclassified. For example, "booking hours" is read as a booking request because it contains "book".
+- The draft and the mock log live in memory and reset when the notebook or the app restarts.
+- Kaggle has no safety training record, so `safety_completed` comes from a fixed rule (Physical Education students).
 - All data is synthetic. There are no real names, bookings, or calendars.
 
 ## Author
-Afnan Sahal Khoshhal, 
+Afnan Sahal Khoshhal,
 Based on SDAIA Academy : https://github.com/SDAIAAcademy/ae-203
